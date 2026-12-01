@@ -2,12 +2,11 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
-    "packageManager": "npm",
-    "analytics": false
+    "packageManager": "npm"
   },
   "newProjectRoot": "projects",
   "projects": {
-    "ads-projeto-multi-front": {
+    "controle-financeiro": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -61,10 +60,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "ads-projeto-multi-front:build:production"
+              "buildTarget": "controle-financeiro:build:production"
             },
             "development": {
-              "buildTarget": "ads-projeto-multi-front:build:development"
+              "buildTarget": "controle-financeiro:build:development"
             }
           },
           "defaultConfiguration": "development"

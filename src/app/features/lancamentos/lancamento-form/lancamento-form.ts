@@ -1,97 +1,100 @@
-import { Component, input, output, OnInit, signal, computed } from '@angular/core';
-import { FormsModule, ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
-import { CategoriaService } from '../../../core/services/categoria.service';
+import { Component, effect, input, OnInit, output, signal } from '@angular/core';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Categoria } from '../../../models/categoria.model';
+import { CategoriaService } from '../../../core/services/categoria.service';
 import { LancamentoService } from '../../../core/services/lancamento.service';
-import { LancamentoRequest } from '../../../models/lancamento.model';
+import { LancamentoRequest, LancamentoResponse } from '../../../models/lancamento.model';
 
 @Component({
-  selector: 'app-lancamento-form',
-  standalone: true,
   imports: [FormsModule, ReactiveFormsModule],
-  templateUrl: './lancamento-form.html'
+  selector: 'app-lancamento-form',
+  styleUrl: './lancamento-form.css',
+  templateUrl: './lancamento-form.html',
 })
+
 export class LancamentoForm implements OnInit {
-  usuarioId = input.required<number>();
+  lancamento = input<LancamentoResponse|null>(null);
   salvou = output<void>();
+  cancelou = output<void>();
   categorias = signal<Categoria[]>([]);
-  categoriasAtivas = computed(() => this.categorias().filter(c => c.ativa));
   erro = signal('');
   salvando = signal(false);
-
+ 
   formulario = new FormGroup({
-    descricao: new FormControl('', {
-      nonNullable: true,
-      validators: [
-        Validators.required,
-        Validators.minLength(3),
-        Validators.maxLength(200)
-      ]
-    }),
-    valor: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(0.01)
-    ]),
-    dataLancamento: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required]
-    }),
-    observacao: new FormControl('', { nonNullable: true }),
+    descricao: new FormControl('', {nonNullable:true,
+      validators:[Validators.required, Validators.minLength(3), Validators.maxLength(200)]}),
+    valor: new FormControl<number | null>(null, [Validators.required, Validators.min(0.01)]),
+    dataLancamento: new FormControl('', {nonNullable:true, validators:[Validators.required]}),
+    observacao: new FormControl(''),
     categoriaId: new FormControl<number | null>(null, [Validators.required])
   });
-
-  constructor(
-    private categoriasService: CategoriaService,
-    private lancamentosService: LancamentoService
-  ) {}
-
+ 
+  constructor(private categoriasService: CategoriaService,
+              private lancamentosService: LancamentoService) {
+    effect(()=>{
+      const lancamento = this.lancamento();
+      this.erro.set('');
+      this.formulario.reset(lancamento ? {
+        descricao: lancamento.descricao,
+        observacao: lancamento.observacao,
+        dataLancamento: lancamento.dataLancamento,
+        categoriaId: lancamento.categoriaId,
+        valor: lancamento.valor
+      }:{
+        descricao: "",
+        observacao: "",
+        dataLancamento: "",
+        categoriaId: 0,
+        valor: 0
+      })
+    })
+  }
+ 
   ngOnInit(): void {
     this.categoriasService.listar().subscribe({
       next: dados => this.categorias.set(dados),
       error: () => this.erro.set('Falha ao carregar categorias.')
     });
   }
-
+ 
   salvar(): void {
-    if (this.formulario.invalid) {
-      this.formulario.markAllAsTouched();
-      return;
-    }
-
+    if (this.formulario.invalid) { this.formulario.markAllAsTouched(); return; }
     const v = this.formulario.getRawValue();
+    const lancamento = this.lancamento();
     const dados: LancamentoRequest = {
-      descricao: v.descricao.trim(),
-      valor: v.valor!,
+      descricao: v.descricao.trim(), valor: v.valor!,
       dataLancamento: v.dataLancamento,
-      observacao: v.observacao || null,
-      categoriaId: v.categoriaId!
+      observacao: v.observacao || null, categoriaId: v.categoriaId!
     };
-
-    this.salvando.set(true);
-    this.erro.set('');
-
-    this.lancamentosService.cadastrar(this.usuarioId(), dados).subscribe({
-      next: () => {
-        this.salvando.set(false);
-        this.formulario.reset();
-        this.salvou.emit();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.salvando.set(false);
-
-        if (err.status === 400) {
-          this.erro.set(err.error?.erro || 'Dados inválidos. Revise os campos.');
-        } else if (err.status === 404) {
-          this.erro.set('Usuário ou categoria não encontrado.');
-        } else if (err.status === 415) {
-          this.erro.set('Tipo de conteúdo inválido na requisição.');
-        } else if (err.status === 0) {
-          this.erro.set('Falha de conexão. Verifique o servidor e o CORS.');
-        } else {
+    this.salvando.set(true); this.erro.set('');
+    if (lancamento===null){
+      this.lancamentosService.cadastrar(dados).subscribe({
+        next: () => {
+          this.salvando.set(false);
+          this.formulario.reset();
+          this.salvou.emit();
+        },
+        error: err => {
+          this.salvando.set(false);
           this.erro.set(err.error?.erro || 'Não foi possível salvar.');
+          this.cancelou.emit();
         }
-      }
-    });
+      });
+    } else {
+      const l = this.lancamento();
+      this.lancamentosService.atualizar(l?.id || 0,dados).subscribe({
+        next: () => {
+          this.salvando.set(false);
+          this.formulario.reset();
+          this.salvou.emit();
+        },
+        error: err => {
+          this.salvando.set(false);
+          this.erro.set(err.error?.erro || 'Não foi possível salvar.');
+          this.cancelou.emit();
+        }
+      });
+    }
   }
 }
+
