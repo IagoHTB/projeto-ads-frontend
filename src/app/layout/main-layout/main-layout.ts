@@ -9,11 +9,11 @@ import { AuthService } from '../../core/services/auth.service';
   templateUrl: './main-layout.html',
 })
 export class MainLayout {
-  private auth = inject(AuthService);
+  readonly auth = inject(AuthService);
   private router = inject(Router);
+
   sair() {
     this.auth.logout();
     this.router.navigate(['/login']);
   }
-
 }

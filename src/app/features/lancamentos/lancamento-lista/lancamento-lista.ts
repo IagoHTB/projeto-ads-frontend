@@ -16,36 +16,29 @@ export class LancamentoLista implements OnInit {
   carregando = signal(false);
   erro = signal('');
   lancamentoSelecionado: LancamentoResponse | null = null;
- 
+
   constructor(private lancamentoService: LancamentoService) {}
   ngOnInit(): void { this.carregar(); }
- 
+
   carregar(): void {
-    this.carregando.set(true);
-    this.erro.set('');
+    this.carregando.set(true); this.erro.set('');
     this.lancamentoService.listar().subscribe({
-      next: dados => {
-        this.lancamentos.set(dados);
-        this.carregando.set(false);
-      },
-      error: err => {
-        this.erro.set('Não foi possível carregar os lançamentos.');
-        this.carregando.set(false);
-        console.error(err);
-      }
+      next: dados => { this.lancamentos.set(dados); this.carregando.set(false); },
+      error: () => { this.erro.set('Não foi possível carregar os lançamentos.'); this.carregando.set(false); }
     });
   }
-  editar(lacamento: LancamentoResponse): void {
-    this.lancamentoSelecionado = { ...lacamento };
-  }
-  aoSalvar(): void {
-    this.lancamentoSelecionado = null;
-    this.carregar();
+
+  editar(lancamento: LancamentoResponse): void { this.lancamentoSelecionado = { ...lancamento }; }
+
+  excluir(id: number): void {
+    if (!confirm('Deseja excluir o lançamento?')) return;
+    this.lancamentoService.excluir(id).subscribe({
+      next: () => this.lancamentos.update(lista => lista.filter(item => item.id !== id)),
+      error: () => this.erro.set('Erro ao excluir lançamento.')
+    });
   }
 
-  aoCancelar(): void {
-    this.lancamentoSelecionado = null;
-  }
-
+  aoSalvar(): void { this.lancamentoSelecionado = null; this.carregar(); }
+  aoCancelar(): void { this.lancamentoSelecionado = null; }
 }
 
